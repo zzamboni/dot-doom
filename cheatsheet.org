@@ -94,10 +94,11 @@ to one post for distraction-free editing.
 
 * Others
 
-| Action          | Shortcut  | Command / next step                                 |
-|-----------------+-----------+-----------------------------------------------------|
-| Reveal / hide   | =C-c t v= | =visible-mode= — toggle hidden text in this buffer. |
-| Export PDF      | =C-c C-e y= | =org-typst-export-to-pdf=                           |
-| Export and open | =C-c C-e Y= | Export PDF, then open it.                           |
+| Action                             | Shortcut  | Command / next step                               |
+|------------------------------------+-----------+---------------------------------------------------|
+| Reveal / hide                      | =C-c t v=   | =visible-mode= — toggle hidden text in this buffer. |
+| Export PDF                         | =C-c C-e y= | =org-typst-export-to-pdf=                           |
+| Export and open                    | =C-c C-e Y= | Export PDF, then open it.                         |
+| Line wrapping in magit diff screen |           | =M-x visual-line-mode=                              |
 
 PDF export uses Typst via =ox-typst= (=M-x org-typst-export-to-pdf=). Typst downloads the package on first use; subsequent exports use its cache. Add new use cases as top-level headings with shortcuts and command names.
