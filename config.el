@@ -722,6 +722,31 @@ but relies on its path-comparison bug, not a supported layout option."
                '("mermaid" . (:raw t))))
 
 (after! org
+  (defun zz/org-hugo-ensure-draft-dates (&rest _)
+    "Assign a date to Hugo drafts that do not have one."
+    (when (and (derived-mode-p 'org-mode)
+               buffer-file-name
+               (string-suffix-p "/content-org/zzamboni.org"
+                                buffer-file-name))
+      (org-with-wide-buffer
+       (org-map-entries
+        (lambda ()
+          (when (and
+                 (member (org-get-todo-state) '("TODO" "DRAFT"))
+                 (org-entry-get nil "EXPORT_FILE_NAME")
+                 (not (org-entry-get nil "EXPORT_DATE")))
+            (org-entry-put
+             nil "EXPORT_DATE"
+             (format-time-string (org-time-stamp-format t)))))
+        nil 'file))))
+
+  (add-hook 'before-save-hook #'zz/org-hugo-ensure-draft-dates))
+
+(after! ox-hugo
+  (advice-add 'org-hugo-export-wim-to-md
+              :before #'zz/org-hugo-ensure-draft-dates))
+
+(after! org
   (require 'cl-lib)
   (require 'ob-core)
   (require 'ox)
