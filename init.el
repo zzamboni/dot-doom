@@ -6,9 +6,8 @@
 (doom!
 
   :completion
-  (company +childframe)
-  (ivy +prescient -childframe
-       -fuzzy +icons)
+  (corfu +orderless +icons +dabbrev)
+  (vertico +icons)
 
   :ui
   doom
@@ -21,12 +20,12 @@
   (popup +defaults)
   vi-tilde-fringe
   window-select
-  workspaces
   zen
 
   :editor
   file-templates
   snippets
+  word-wrap
 
   :emacs
   dired
@@ -53,6 +52,7 @@
 
   :os
   (:if IS-MAC macos)
+  tty
 
   :lang
   common-lisp
@@ -71,10 +71,6 @@
   rust
   (sh +lsp)
   (yaml +lsp)
-
-  :app
-  everywhere
-  irc
 
   :config
   (default +bindings +smartparens))

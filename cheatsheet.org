@@ -42,8 +42,8 @@
 | Finish capture      | =C-c C-c=     | =org-capture-finalize= — jump to the new post.            |
 | Cancel capture      | =C-c C-k=     | =org-capture-kill=                                        |
 | Export current post | =C-x C-s=     | =save-buffer= (=org-hugo-auto-export= is enabled).        |
-|                     | =C-c C-e H H= | =org-hugo-export-wim-to-md=                               |
-| Export all posts    | =C-c C-e H A= | Review changes before committing!                         |
+|                     | =C-c C-e H= | =org-hugo-export-wim-to-md=                               |
+| Export all posts    | =C-c C-e A= | Review changes before committing!                         |
 | Change status       | =C-c C-t=     | =org-todo= — choose =DONE= when ready, then export again. |
 
 Fill in the description before finishing capture; replace =<write here>= with the body afterward. Export with point inside the post. =TODO= / =DRAFT= mean draft; =DONE= means non-draft. Export writes Markdown; it does not deploy.
@@ -80,23 +80,25 @@ Place point beneath the appropriate heading, inside the post for Hugo.
 Use a sparse tree to find draft posts in the current Org file, then narrow
 to one post for distraction-free editing.
 
-| Action                   | Shortcut      | Command / next step                                                            |
-|--------------------------+---------------+--------------------------------------------------------------------------------|
-| Show draft headings      | =C-c / t=     | =org-show-todo-tree= — enter =DRAFT=; ancestors remain visible.                |
-| Narrow to one subtree    | =C-x n s=     | =org-narrow-to-subtree= — show only the current heading and children.          |
-| Restore entire buffer    | =C-x n w=     | =widen= — remove narrowing.                                                    |
-| Edit in separate buffer  | =C-c C-x b=   | =org-tree-to-indirect-buffer= — edit subtree in an indirect buffer.            |
-| Reset outline visibility | =S-TAB=       | =org-shifttab= — cycle global visibility after sparse-tree filtering.          |
-| Expand archived heading  | =C-c C-<TAB>= | =org-cycle-force-archived= — cycle an =ARCHIVE= subtree; point on its heading. |
+| Action                          | Shortcut      | Command / next step                                                        |
+|---------------------------------+---------------+----------------------------------------------------------------------------|
+| Show draft headings             | =C-c / t=       | =org-show-todo-tree= — enter =DRAFT=; ancestors remain visible.                |
+| Reset filtered draft view       | =S-TAB=         | =org-shifttab= — cycle global visibility.                                    |
+|                                 | =C-u C-u <TAB>= | =org-cycle= - switch to startup visibility.                                  |
+| Narrow to subtree               | =C-x n s=       | =org-narrow-to-subtree= — show only the current heading and children.        |
+| Restore entire buffer           | =C-x n w=       | =widen= — remove narrowing.                                                  |
+| Edit subtree in separate buffer | =C-c C-x b=     | =org-tree-to-indirect-buffer= — edit subtree in an indirect buffer.          |
+| Expand archived heading         | =C-c C-<TAB>=   | =org-cycle-force-archived= — cycle an =ARCHIVE= subtree; point on its heading. |
 
 *Workflow:* use =C-c / t= to find =DRAFT= headings; move to the desired heading and use =C-x n s= to focus on its subtree. Use =C-x n w= afterward. Alternatively, =C-c C-x b= opens an indirect buffer that shares the original text, so edits also update the source buffer.
 
 * Others
 
-| Action          | Shortcut  | Command / next step                                 |
-|-----------------+-----------+-----------------------------------------------------|
-| Reveal / hide   | =C-c t v= | =visible-mode= — toggle hidden text in this buffer. |
-| Export PDF      | =C-c e y= | =org-typst-export-to-pdf=                           |
-| Export and open | =C-c e Y= | Export PDF, then open it.                           |
+| Action                             | Shortcut  | Command / next step                               |
+|------------------------------------+-----------+---------------------------------------------------|
+| Reveal / hide                      | =C-c t v=   | =visible-mode= — toggle hidden text in this buffer. |
+| Export PDF                         | =C-c C-e y= | =org-typst-export-to-pdf=                           |
+| Export and open                    | =C-c C-e Y= | Export PDF, then open it.                         |
+| Line wrapping in magit diff screen |           | =M-x visual-line-mode=                              |
 
 PDF export uses Typst via =ox-typst= (=M-x org-typst-export-to-pdf=). Typst downloads the package on first use; subsequent exports use its cache. Add new use cases as top-level headings with shortcuts and command names.

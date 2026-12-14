@@ -12,7 +12,7 @@
              mac-right-option-modifier  'alt
              mac-pass-control-to-system nil))
       (IS-LINUX
-       (setq x-meta-keysym 'super
+       (setq x-meta-keysym 'alt
              x-super-keysym 'meta)))
 
 (setq kill-whole-line t)
@@ -24,8 +24,8 @@
 
 (setq confirm-kill-emacs nil)
 
-(after! auth-source
-  (setq auth-sources (nreverse auth-sources)))
+;(after! auth-source
+;  (setq auth-sources (nreverse auth-sources)))
 
 (desktop-save-mode 1)
 (setq! desktop-load-locked-desktop t)
@@ -68,26 +68,70 @@
 
 (setq doom-modeline-enable-word-count t)
 
-(map! "C-x b"   #'counsel-buffer-or-recentf
-  "C-x C-b" #'counsel-switch-buffer)
+;(setq +dashboard-menu-sections (cl-subseq +dashboard-menu-sections 0 2))
 
-(defun zz/counsel-buffer-or-recentf-candidates ()
-  "Return candidates for `counsel-buffer-or-recentf'."
-  (require 'recentf)
-  (recentf-mode)
-  (let ((buffers
-         (delq nil
-               (mapcar (lambda (b)
-                         (when (buffer-file-name b)
-                           (abbreviate-file-name (buffer-file-name b))))
-                       (delq (current-buffer) (buffer-list))))))
-    (append
-     buffers
-     (cl-remove-if (lambda (f) (member f buffers))
-                   (counsel-recentf-candidates)))))
+(use-package! vertico-prescient
+  :after vertico
+  :init
+  (setq vertico-prescient-enable-filtering nil
+        prescient-save-file (doom-profile-cache-dir t "prescient-save.el"))
+  :config
+  (vertico-prescient-mode 1)
+  (prescient-persist-mode 1))
 
-(advice-add #'counsel-buffer-or-recentf-candidates
-            :override #'zz/counsel-buffer-or-recentf-candidates)
+(after! cape
+  ;; Preserve Company's current-buffer-only fallback word search.
+  (setq cape-dabbrev-check-other-buffers nil))
+
+(after! corfu
+  ;; Preview candidates without committing them merely by continuing to type.
+  (setq corfu-preview-current t))
+
+(defun zz/add-company-capfs (&rest backends)
+  "Add BACKENDS to this buffer through Cape without enabling Company mode."
+  (require 'cape)
+  (dolist (backend backends)
+    (let ((capf (intern (format "zz/capf-%s" backend))))
+      (unless (fboundp capf)
+        (defalias capf (cape-company-to-capf backend)))
+      (add-hook 'completion-at-point-functions capf 10 t))))
+
+(defun zz/lua-completion-setup ()
+  "Retain Lua's built-in API completion without a language server."
+  (require 'company-lua)
+  (zz/add-company-capfs #'company-lua))
+(add-hook 'lua-mode-hook #'zz/lua-completion-setup)
+
+(defun zz/latex-completion-setup ()
+  "Retain AUCTeX and math completion alongside native CAPFs."
+  (require 'company-auctex)
+  (require 'company-math)
+  (zz/add-company-capfs #'company-auctex-environments
+                       #'company-auctex-macros
+                       #'+latex-symbols-company-backend))
+(add-hook 'LaTeX-mode-hook #'zz/latex-completion-setup)
+
+(defun zz/reftex-completion-setup ()
+  "Retain RefTeX label and citation completion."
+  (when reftex-mode
+    (require 'company-reftex)
+    (zz/add-company-capfs #'company-reftex-labels #'company-reftex-citations)))
+(add-hook 'reftex-mode-hook #'zz/reftex-completion-setup)
+
+(defun zz/buffer-or-recentf ()
+  "Select a buffer or recent file with Consult."
+  (interactive)
+  (require 'consult)
+  (consult-buffer '(consult-source-buffer consult-source-recent-file)))
+
+(defun zz/switch-buffer ()
+  "Select an open buffer with Consult."
+  (interactive)
+  (require 'consult)
+  (consult-buffer '(consult-source-buffer)))
+
+(map! "C-x b" #'zz/buffer-or-recentf
+      "C-x C-b" #'zz/switch-buffer)
 
 (use-package! switch-buffer-functions
   :after recentf
@@ -116,7 +160,14 @@
 (map! "M-g g" #'avy-goto-line)
 (map! "M-g M-g" #'avy-goto-line)
 
-(map! "M-g o" #'counsel-outline)
+(defun zz/outline ()
+  "Select a heading using the appropriate Consult command."
+  (interactive)
+  (if (derived-mode-p 'org-mode)
+      (progn (require 'consult-org) (consult-org-heading))
+    (consult-outline)))
+
+(map! "M-g o" #'zz/outline)
 
 (after! smartparens
   (defun zz/goto-match-paren (arg)
@@ -186,13 +237,25 @@
 
 (add-hook! org-mode (electric-indent-local-mode -1))
 
-;; Disable automatic Company completion in prose modes.
-(after! company
-  (setq company-global-modes '(not org-mode markdown-mode)))
+(defun zz/prose-completion-setup ()
+  "Keep automatic completion quiet in Org and Markdown."
+  (when (derived-mode-p 'org-mode 'markdown-mode)
+    (setq-local corfu-auto nil)
+    ;; Corfu may have installed this before running `corfu-mode-hook'.
+    (remove-hook 'post-command-hook #'corfu-auto--post-command t)))
 
-(add-hook! org-mode :append
-  #'visual-line-mode
-  #'variable-pitch-mode)
+(add-hook 'corfu-mode-hook #'zz/prose-completion-setup)
+(add-hook 'org-mode-hook #'zz/prose-completion-setup)
+(add-hook 'markdown-mode-hook #'zz/prose-completion-setup)
+
+(defun zz/prose-wrapping-setup ()
+  "Wrap at the window edge without inserting newlines."
+  (auto-fill-mode -1)
+  (+word-wrap-mode 1))
+
+(add-hook 'org-mode-hook #'zz/prose-wrapping-setup t)
+(add-hook 'markdown-mode-hook #'zz/prose-wrapping-setup t)
+(add-hook 'org-mode-hook #'variable-pitch-mode t)
 
 (after! org
   (setq org-agenda-files
@@ -252,11 +315,8 @@
   (map! :map org-mode-map
     "C-y" #'zz/org-smart-yank))
 
-(map! :after counsel :map org-mode-map
-  "C-c l l h" #'counsel-org-link)
-
-(after! counsel
-  (setq counsel-outline-display-style 'title))
+(map! :after org :map org-mode-map
+  "C-c l l h" #'zz/org-insert-heading-link)
 
 (after! org-id
   ;; Do not create ID if a CUSTOM_ID exists
@@ -286,18 +346,154 @@ If FORCE is t, always recreate the property."
         ;; otherwise, create it
         (zz/org-custom-id-create)))))
 
-;; Now override counsel-org-link-action
-(after! counsel
-  (defun counsel-org-link-action (x)
-    "Insert a link to X.
+(defun zz/org-hugo-ref-export (path description backend info)
+  "Export PATH as a Hugo content reference, retaining DESCRIPTION."
+  (require 'json)
+  (if (org-export-derived-backend-p (or (plist-get info :back-end) backend) 'hugo)
+      (format "[%s]({{< relref %s >}})"
+              (or description path) (json-encode-string path))
+    (or description path)))
 
-X is expected to be a cons of the form (title . point), as passed
-by `counsel-org-link'.
+(after! org
+  (org-link-set-parameters "hugo-ref" :export #'zz/org-hugo-ref-export))
 
-If X does not have a CUSTOM_ID, create it based on the headline
-title."
-    (let* ((id (zz/org-custom-id-get-create (cdr x))))
-      (org-insert-link nil (concat "#" id) (car x)))))
+(defun zz/org-included-heading-reference (anchor)
+  "Find the original exporting ancestor and reference its ANCHOR."
+  (save-excursion
+    (let (owner)
+      (while (and (not owner) (org-up-heading-safe))
+        (when (and (get-text-property (point) 'zz-heading-source)
+                   (org-entry-get nil "EXPORT_FILE_NAME"))
+          (setq owner (get-text-property (point) 'zz-heading-source))))
+      (unless owner
+        (user-error "Included heading has no containing exported article"))
+      (org-with-point-at owner
+        (let* ((org-use-property-inheritance
+                (org-hugo--selective-property-inheritance))
+               (info (org-export-get-environment 'hugo t))
+               (section (org-hugo--get-section-path info))
+               (bundle (org-entry-get nil "EXPORT_HUGO_BUNDLE" t))
+               (file (org-entry-get nil "EXPORT_FILE_NAME")))
+          (concat "hugo-ref:/"
+                  (mapconcat #'identity
+                             (seq-filter
+                              (lambda (x) (not (string-empty-p x)))
+                              (mapcar (lambda (x) (string-trim (or x "") "/" "/"))
+                                      (list section bundle
+                                            (if (string-suffix-p ".md" file)
+                                                file (concat file ".md")))))
+                             "/")
+                  "#" anchor))))))
+
+(defun zz/org-heading-link-candidates ()
+  "Collect headings from this buffer and expanded Org includes.
+Return (LABEL TITLE MARKER ID) records.  MARKER points into the original
+buffer for local headings; included headings have a full Hugo reference instead of an ID."
+  (require 'ox)
+  (let* ((source (current-buffer))
+         (file buffer-file-name)
+         (directory default-directory)
+         (text (save-restriction (widen) (buffer-string)))
+         markers candidates success export-info)
+    (unwind-protect
+        (with-temp-buffer
+          (insert text)
+          (setq default-directory directory)
+          (org-mode)
+          (org-map-entries
+           (lambda ()
+             (let ((marker (make-marker)))
+               (set-marker marker (point) source)
+               (push marker markers)
+               (put-text-property (point) (1+ (point))
+                                  'zz-heading-source marker))))
+          (let ((enable-local-variables nil)
+                (enable-local-eval nil))
+            ;; The key trick: include the current file with includes expanded
+            (org-export-expand-include-keyword nil directory nil file))
+          (org-map-entries
+           (lambda ()
+             (let* ((marker (get-text-property (point) 'zz-heading-source))
+                    (title (org-get-heading t t t t))
+                    (id (unless marker
+                          (or (org-entry-get nil "CUSTOM_ID")
+                              (progn
+                                (require 'ox-hugo)
+                                (org-hugo-get-heading-slug
+                                 (org-element-at-point)
+                                 (or export-info
+                                     (setq export-info
+                                           (org-export-get-environment 'hugo)))))))))
+               (push (list (format "%s [%s %d]"
+                                   (string-join (org-get-outline-path t t) "/")
+                                   (if marker "line" "included; expanded line")
+                                   (if marker
+                                       (with-current-buffer source
+                                         (save-restriction
+                                           (widen)
+                                           (line-number-at-pos marker)))
+                                     (line-number-at-pos)))
+                           title marker
+                           (when id
+                             (condition-case nil
+                                 (zz/org-included-heading-reference id)
+                               (user-error nil))))
+                     candidates))))
+          (setq success t)
+          (nreverse candidates))
+      (unless success
+        (dolist (marker markers) (set-marker marker nil))))))
+
+(defun zz/org-insert-heading-link (&optional replace)
+  "Insert a heading link.  With REPLACE, retain the link description at point."
+  (interactive "P")
+  (require 'org-id)
+  (require 'json)
+  (let* ((element (and replace (org-element-context)))
+         (link (and element (if (eq (org-element-type element) 'link)
+                                element
+                              (org-element-lineage element '(link) t))))
+         (origin (copy-marker (point) t))
+         (start (and link (copy-marker (org-element-property :begin link))))
+         (end (and link (copy-marker
+                        (- (org-element-property :end link)
+                           (org-element-property :post-blank link)) t)))
+         (description
+          (when link
+            (if (org-element-property :contents-begin link)
+                (buffer-substring-no-properties
+                 (org-element-property :contents-begin link)
+                 (org-element-property :contents-end link))
+              (org-element-property :raw-link link))))
+         candidates)
+    (unwind-protect
+        (save-restriction
+          (widen)
+          (when (and replace (not link))
+            (user-error "Place point on the link to replace"))
+          (setq candidates (zz/org-heading-link-candidates))
+          (unless candidates (user-error "No headings in this buffer"))
+          (let* ((choice (completing-read "Link to heading: " candidates nil t))
+                 (target (assoc choice candidates))
+                 (title (nth 1 target))
+                 (marker (nth 2 target))
+                 (path (if marker
+                           (concat "#" (save-excursion
+                                         (zz/org-custom-id-get-create marker)))
+                         (nth 3 target))))
+            (unless (org-string-nw-p path)
+              (user-error "Selected heading has no usable anchor"))
+            (if replace
+                (progn
+                  (goto-char start)
+                  (delete-region start end)
+                  (insert (org-link-make-string path description)))
+              (goto-char origin)
+              (org-insert-link nil path title))))
+      (dolist (marker (list origin start end))
+        (when marker (set-marker marker nil)))
+      (dolist (candidate candidates)
+        (when (nth 2 candidate) (set-marker (nth 2 candidate) nil))))))
 
 (when IS-MAC
   (use-package! org-mac-link
@@ -417,17 +613,21 @@ title."
            (visible (and (member "--visible" args) t))
            (body (and (member "--body" args) t))
            (backend (pcase format
-                      ('typst 'ox-typst) ('latex 'ox-latex) ('html 'ox-html)))
+                      ('typst 'ox-typst) ('latex 'ox-latex) ('html 'ox-html)
+                      ('markua-book 'ox-leanpub)))
            (command (pcase format
                       ('typst #'org-typst-export-to-pdf)
                       ('latex #'org-latex-export-to-pdf)
-                      ('html #'org-html-export-to-html))))
+                      ('html #'org-html-export-to-html)
+                      ('markua-book #'org-leanpub-book-export-markua))))
       (require backend)
-      (let ((file (funcall command nil subtree visible body)))
+      (let ((file (if (eq format 'markua-book)
+                      (funcall command subtree visible)
+                    (funcall command nil subtree visible body))))
         (when (and open file) (org-open-file file)))))
 
   (transient-define-prefix zz/org-export-menu ()
-    "Export this Org document or Hugo post."
+    "Export this Org document, Hugo post, or Leanpub book."
     ["Document options"
      ("-s" "Subtree only" "--subtree")
      ("-v" "Visible only" "--visible")
@@ -442,20 +642,16 @@ title."
                             (require 'ox-hugo) (org-hugo-export-wim-to-md)))
       ("A" "All posts" (lambda () (interactive)
                          (require 'ox-hugo) (org-hugo-export-wim-to-md t)))]
+     ["Leanpub"
+      ("m" "Markua book" (lambda () (interactive) (zz/org-export-run 'markua-book)))]
      ["Other"
       ("e" "Standard dispatcher" org-export-dispatch)
       ("q" "Quit" transient-quit-one)]]))
 
-;; Doom's leader map takes precedence over major-mode bindings for C-c e.
-;; Dispatch by mode so evaluation remains available outside Org buffers.
-(defun zz/org-export-or-eval ()
-  "Open the export menu in Org, otherwise evaluate the line or region."
-  (interactive)
-  (if (derived-mode-p 'org-mode)
-      (progn (require 'transient) (zz/org-export-menu))
-    (call-interactively #'+eval/line-or-region)))
-
-(map! :leader :desc "Export (Org) / evaluate" "e" #'zz/org-export-or-eval)
+(after! org
+  ;; Load the prefix definition before binding it directly.
+  (require 'transient)
+  (map! :map org-mode-map "C-c C-e" #'zz/org-export-menu))
 
 (after! ox-latex
   (setq org-latex-compiler "xelatex"
@@ -504,7 +700,7 @@ but relies on its path-comparison bug, not a supported layout option."
                    ,(concat ":export_hugo_bundle: " (format-time-string "%Y-%m-%d-") fname)
                    ":export_file_name: index"
                    ,(concat ":custom_id: " fname)
-                   ":export_hugo_custom_front_matter: :featured_image /images/tram-zurich.jpg :toc false"
+                   ":export_hugo_custom_front_matter: :featured_image /images/tram-zurich.jpg"
                    ":END:"
                    "#+BEGIN_DESCRIPTION\n%?\n#+END_DESCRIPTION"       ;Place the cursor here at the end
                    "\n<write here>")
@@ -520,6 +716,35 @@ but relies on its path-comparison bug, not a supported layout option."
                  (file+olp "~/Personal/websites/zzamboni.org/content-org/zzamboni.org" "Ideas")
                  (function org-hugo-new-subtree-post-capture-template)
                  :jump-to-captured t)))
+
+(after! ox-hugo
+  (add-to-list 'org-hugo-special-block-type-properties
+               '("mermaid" . (:raw t))))
+
+(after! org
+  (defun zz/org-hugo-ensure-draft-dates (&rest _)
+    "Assign a date to Hugo drafts that do not have one."
+    (when (and (derived-mode-p 'org-mode)
+               buffer-file-name
+               (string-suffix-p "/content-org/zzamboni.org"
+                                buffer-file-name))
+      (org-with-wide-buffer
+       (org-map-entries
+        (lambda ()
+          (when (and
+                 (member (org-get-todo-state) '("TODO" "DRAFT"))
+                 (org-entry-get nil "EXPORT_FILE_NAME")
+                 (not (org-entry-get nil "EXPORT_DATE")))
+            (org-entry-put
+             nil "EXPORT_DATE"
+             (format-time-string (org-time-stamp-format t)))))
+        nil 'file))))
+
+  (add-hook 'before-save-hook #'zz/org-hugo-ensure-draft-dates))
+
+(after! ox-hugo
+  (advice-add 'org-hugo-export-wim-to-md
+              :before #'zz/org-hugo-ensure-draft-dates))
 
 (after! org
   (require 'cl-lib)
@@ -566,6 +791,115 @@ but relies on its path-comparison bug, not a supported layout option."
                      (push (cons name (max 0 number)) catalog))))))))
        nil)
       catalog))
+
+  (defun zz/org-hugo--article-records ()
+    "Collect exportable post headings and their series/date metadata."
+    (let (records)
+      (org-map-entries
+       (lambda ()
+         (when (and (org-entry-get nil "EXPORT_FILE_NAME")
+                    (equal "post" (org-entry-get nil "EXPORT_HUGO_SECTION" t)))
+           (let* ((title (substring-no-properties (org-get-heading t t t t)))
+                  (bundle (org-entry-get nil "EXPORT_HUGO_BUNDLE"))
+                  (raw-date (or (org-entry-get nil "EXPORT_DATE")
+                                (org-entry-get nil "CLOSED")))
+                  (date (or (and raw-date
+                                 (condition-case nil
+                                     (org-time-string-to-time raw-date)
+                                   (error nil)))
+                            (and bundle
+                                 (string-match "\\`\\([0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]\\)"
+                                               bundle)
+                                 (condition-case nil
+                                     (org-time-string-to-time (match-string 1 bundle))
+                                   (error nil)))))
+                  (series (zz/org-hugo--article-series))
+                  (todo (org-get-todo-state)))
+             (push (list :title title :date date
+                         :series (car series) :order (cdr series)
+                         :todo todo)
+                   records))))
+       nil)
+      records))
+
+  (defun zz/org-hugo--article-date-newer-p (a b)
+    "Sort article records A and B newest first, leaving undated items last."
+    (let ((date-a (plist-get a :date))
+          (date-b (plist-get b :date)))
+      (cond
+       ((and date-a date-b) (time-less-p date-b date-a))
+       (date-a t)
+       (date-b nil)
+       (t (string-lessp (plist-get a :title) (plist-get b :title))))))
+
+  (defun zz/org-hugo--article-series-order-less-p (a b)
+    "Sort article records A and B by series order, then date and title."
+    (let ((order-a (or (plist-get a :order) most-positive-fixnum))
+          (order-b (or (plist-get b :order) most-positive-fixnum)))
+      (if (= order-a order-b)
+          (zz/org-hugo--article-date-newer-p a b)
+        (< order-a order-b))))
+
+  (defun zz/org-hugo-show-articles ()
+    "Show posts grouped by series and then ungrouped posts by date."
+    (interactive)
+    (unless (derived-mode-p 'org-mode)
+      (user-error "Run this from your website Org buffer"))
+    (let* ((records (org-with-wide-buffer (zz/org-hugo--article-records)))
+           (series-names (mapcar #'car
+                                 (org-with-wide-buffer
+                                  (zz/org-hugo--series-catalog))))
+           (buffer (get-buffer-create "*Hugo Article Overview*")))
+      (dolist (record records)
+        (dolist (name (plist-get record :series))
+          (unless (member-ignore-case name series-names)
+            (push name series-names))))
+      (setq series-names (sort series-names #'string-lessp))
+      (with-current-buffer buffer
+        (let ((inhibit-read-only t))
+          (erase-buffer)
+          (insert "Articles in this Org file\n"
+                  "Series are sorted by part number; other articles are newest first.\n"
+                  "Dates use EXPORT_DATE, then CLOSED, then the bundle name.\n\n")
+          (dolist (name series-names)
+            (let ((articles
+                   (cl-remove-if-not
+                    (lambda (record)
+                      (member-ignore-case name (plist-get record :series)))
+                    records)))
+              (insert name "\n" (make-string (string-width name) ?-) "\n")
+              (if articles
+                  (dolist (record (sort articles #'zz/org-hugo--article-series-order-less-p))
+                    (insert (format "%s  %4s  %s%s\n"
+                                    (if-let ((date (plist-get record :date)))
+                                        (format-time-string "%Y-%m-%d" date)
+                                      "----------")
+                                    (or (plist-get record :order) "-")
+                                    (plist-get record :title)
+                                    (if (and (plist-get record :todo)
+                                             (not (equal "DONE" (plist-get record :todo))))
+                                        (format " [%s]" (plist-get record :todo))
+                                      ""))))
+                (insert "  (no articles)\n"))
+              (insert "\n")))
+          (let ((other-articles
+                 (cl-remove-if (lambda (record) (plist-get record :series)) records)))
+            (insert "Other articles\n---------------\n")
+            (if other-articles
+                (dolist (record (sort other-articles #'zz/org-hugo--article-date-newer-p))
+                  (insert (format "%s  %s%s\n"
+                                  (if-let ((date (plist-get record :date)))
+                                      (format-time-string "%Y-%m-%d" date)
+                                    "----------")
+                                  (plist-get record :title)
+                                  (if (and (plist-get record :todo)
+                                           (not (equal "DONE" (plist-get record :todo))))
+                                      (format " [%s]" (plist-get record :todo))
+                                    ""))))
+              (insert "  (no articles)\n")))
+          (goto-char (point-min))
+          (special-mode)))
+      (display-buffer buffer)))
 
   (defun zz/org-hugo--remove-series-front-matter ()
     "Remove series keys in this drawer while preserving other arguments."
@@ -632,9 +966,10 @@ but relies on its path-comparison bug, not a supported layout option."
                  (zz/org-hugo--remove-series-front-matter)
                  (save-excursion
                    (goto-char (cdr (org-get-property-block nil t)))
-                   (insert (format ":%s+: :series '%S' :series_order %d\n"
+                   (insert (format ":%s+: :series '%S :series_order %d\n"
                                    (downcase zz/org-hugo--series-front-matter)
-                                   (list (car series)) order))))
+                                   (list (substring-no-properties (car series)))
+                                   order))))
                (message "Added to %s as part %d" (car series) order))))))))
 
   (defun zz/org-hugo-create-series (title description &optional cover)
@@ -697,18 +1032,6 @@ but relies on its path-comparison bug, not a supported layout option."
       (unless (file-exists-p output)
         (user-error "Series source was added, but ox-hugo did not write %s" output))
       (message "Created %s" (abbreviate-file-name output)))))
-
-(use-package! ox-awesomecv
-  :after org
-  :config
-  (defun org-awesomecv--cventry-right-img-code (file)
-    (if file
-        (format "\\begin{wrapfigure}{r}{0.15\\textwidth}
-  \\raggedleft\\vspace{-10.0mm}
-  \\includegraphics[width=0.1\\textwidth]{%s}
-\\end{wrapfigure}" file) "")))
-(use-package! ox-moderncv
-  :after org)
 
 (use-package! ox-leanpub
   :after org)
@@ -883,10 +1206,6 @@ end repeat\"")))
 
 (defun plain-pipe-for-process () (setq-local process-connection-type nil))
 (add-hook 'compilation-mode-hook 'plain-pipe-for-process)
-
-(use-package! emacs-everywhere
-  :config
-  (setq emacs-everywhere-major-mode-function #'org-mode))
 
 (after! magit
   (setq zz/repolist
