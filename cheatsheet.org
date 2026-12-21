@@ -16,7 +16,7 @@
 #+typst_header:   show heading: it => block(above: 10pt, below: 4pt, text(weight: "bold", it.body))
 #+typst_header:   show raw: set text(font: "Cascadia Code", size: 7.2pt)
 #+typst_header:   show figure: it => block(above: 5pt, below: 5pt, it.body)
-#+typst_header:   show table: it => if it.children.first().func() == table.header { it } else { table(columns: (23%, 20%, 57%), inset: (x: 5pt, y: 3pt), table.header(repeat: true, ..it.children.slice(0, 3)), ..it.children.slice(3)) }
+#+typst_header:   show table: it => if it.children.first().func() == table.header { it } else { table(columns: (23%, 20%, 57%), inset: (x: 5pt, y: 2pt), table.header(repeat: true, ..it.children.slice(0, 3)), ..it.children.slice(3)) }
 #+typst_header:   show table.cell.where(y: 0): set text(size: 9pt)
 #+typst_header:   let intro = (); let sections = (); let current = ();
 #+typst_header:   for item in doc.children {
@@ -52,7 +52,7 @@ Fill in the description before finishing capture; replace =<write here>= with th
 
 *Check the property drawer:* =EXPORT_HUGO_CUSTOM_FRONT_MATTER= defaults to =:featured_image /images/tram-zurich.jpg :toc false= — adjust for the post.
 
-* Insert images into posts or Org documents
+* Images and attachments in posts or Org documents
 
 Place point beneath the appropriate heading, inside the post for Hugo.
 
@@ -63,6 +63,9 @@ Place point beneath the appropriate heading, inside the post for Hugo.
 | Copy image file | =C-c C-a c=   | =org-attach= → copy; select the file.             |
 | Download image  | =C-c C-a u=   | =org-attach-url= — enter the direct image URL.    |
 | Insert link     | =C-c C-l=     | =org-insert-link= — select the stored attachment. |
+| Browse attachments | =C-c C-a F= | =org-attach-reveal-in-emacs= — open Dired.      |
+| Open attachment | =C-c C-a o=   | =org-attach-open= — choose a file.              |
+| Delete attachment | =C-c C-a d= | =org-attach-delete-one= — choose a file.        |
 | Toggle previews | =C-c C-i=     | =org-toggle-inline-images=                        |
 |                 | =C-c TAB=     |                                                   |
 |                 | =C-c C-x C-v= |                                                   |
@@ -72,6 +75,8 @@ Place point beneath the appropriate heading, inside the post for Hugo.
 *File or URL:* after attaching, insert the stored link with =C-c C-l=. Leave the description empty to display the image. Dragging an image file into the buffer also attaches it automatically.
 
 *Storage:* =attachments/= beside the Org file, partitioned by ID; child headings inherit the post's ID. Keep attachments with the source. Links look like =[[attachment:photo.png]]=. Export the post again after changes.
+
+*Manage:* place point on the post's heading; =C-c C-a= opens the attachment menu. In Dired, mark files with =d=, then press =x= to delete them; =R= renames a file. Remove or update its =attachment:= links yourself. After external file changes, use =C-c C-a z= (=org-attach-sync=). Re-export the post; check its Hugo bundle for stale exported copies, which deleting a source attachment does not remove.
 
 *Image Previews:* The 300-pixel buffer preview limit does not set the exported image size.
 
