@@ -445,19 +445,26 @@ buffer for local headings; included headings have a full Hugo reference instead 
         (dolist (marker markers) (set-marker marker nil))))))
 
 (defun zz/org-insert-heading-link (&optional replace)
-  "Insert a heading link.  With REPLACE, retain the link description at point."
+  "Insert a heading link using the active region or heading title as description.
+With REPLACE, retain the link description at point."
   (interactive "P")
   (require 'org-id)
   (require 'json)
-  (let* ((element (and replace (org-element-context)))
+  (let* ((selection (and (not replace) (use-region-p)))
+         (selected-text (when selection
+                          (buffer-substring-no-properties
+                           (region-beginning) (region-end))))
+         (element (and replace (org-element-context)))
          (link (and element (if (eq (org-element-type element) 'link)
                                 element
                               (org-element-lineage element '(link) t))))
          (origin (copy-marker (point) t))
-         (start (and link (copy-marker (org-element-property :begin link))))
-         (end (and link (copy-marker
-                        (- (org-element-property :end link)
-                           (org-element-property :post-blank link)) t)))
+         (start (cond (link (copy-marker (org-element-property :begin link)))
+                      (selection (copy-marker (region-beginning)))))
+         (end (cond (link (copy-marker
+                           (- (org-element-property :end link)
+                              (org-element-property :post-blank link)) t))
+                    (selection (copy-marker (region-end) t))))
          (description
           (when link
             (if (org-element-property :contents-begin link)
@@ -483,11 +490,12 @@ buffer for local headings; included headings have a full Hugo reference instead 
                          (nth 3 target))))
             (unless (org-string-nw-p path)
               (user-error "Selected heading has no usable anchor"))
-            (if replace
+            (if (or replace selection)
                 (progn
                   (goto-char start)
                   (delete-region start end)
-                  (insert (org-link-make-string path description)))
+                  (insert (org-link-make-string path (or selected-text description)))
+                  (deactivate-mark))
               (goto-char origin)
               (org-insert-link nil path title))))
       (dolist (marker (list origin start end))

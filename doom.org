@@ -568,8 +568,6 @@ I leave the automatic Roam backlinks buffer off. If I want it later, Doom's opti
 (zz/add-file-keybinding "C-c z d" "~/org/diary.org" "diary.org")
 
 (setq org-roam-directory "~/Dropbox/Personal/org-roam/")
-
-(setq org-attach-id-dir "attachments/")
 #+end_src
 
 ** Clipboard images and attachments
@@ -579,6 +577,8 @@ I use Org's built-in =org-attach= and =yank-media= to paste images. My =C-y= com
 For image export, I need bare links such as =[[attachment:image.png]]=. Org 9.8's image handler adds a filename description, so the advice below strips it while I paste an image. Other attachment links can still have descriptions. This hooks into a private Org function, so I'll need to check it when I upgrade Org.
 
 #+begin_src emacs-lisp
+(setq org-attach-id-dir "attachments/")
+
 (after! org
   (setq org-attach-use-inheritance t
         org-attach-preferred-new-method 'id
@@ -766,23 +766,30 @@ buffer for local headings; included headings have a full Hugo reference instead 
         (dolist (marker markers) (set-marker marker nil))))))
 #+end_src
 
-Finally, the main interactive function that gets invoked through a hotkey. With no prefix, the command inserts a new link using the selected heading as its description. With =C-u=, it replaces the link at point but keeps its existing description—including Org markup—or its visible URL if the link had no description.
+Finally, the main interactive function that gets invoked through a hotkey. With no prefix, I can select text to use as the new link's description; otherwise, the command uses the selected heading's title. With =C-u=, it replaces the link at point but keeps its existing description—including Org markup—or its visible URL if the link had no description.
 
 #+begin_src emacs-lisp
 (defun zz/org-insert-heading-link (&optional replace)
-  "Insert a heading link.  With REPLACE, retain the link description at point."
+  "Insert a heading link using the active region or heading title as description.
+With REPLACE, retain the link description at point."
   (interactive "P")
   (require 'org-id)
   (require 'json)
-  (let* ((element (and replace (org-element-context)))
+  (let* ((selection (and (not replace) (use-region-p)))
+         (selected-text (when selection
+                          (buffer-substring-no-properties
+                           (region-beginning) (region-end))))
+         (element (and replace (org-element-context)))
          (link (and element (if (eq (org-element-type element) 'link)
                                 element
                               (org-element-lineage element '(link) t))))
          (origin (copy-marker (point) t))
-         (start (and link (copy-marker (org-element-property :begin link))))
-         (end (and link (copy-marker
-                        (- (org-element-property :end link)
-                           (org-element-property :post-blank link)) t)))
+         (start (cond (link (copy-marker (org-element-property :begin link)))
+                      (selection (copy-marker (region-beginning)))))
+         (end (cond (link (copy-marker
+                           (- (org-element-property :end link)
+                              (org-element-property :post-blank link)) t))
+                    (selection (copy-marker (region-end) t))))
          (description
           (when link
             (if (org-element-property :contents-begin link)
@@ -808,11 +815,12 @@ Finally, the main interactive function that gets invoked through a hotkey. With 
                          (nth 3 target))))
             (unless (org-string-nw-p path)
               (user-error "Selected heading has no usable anchor"))
-            (if replace
+            (if (or replace selection)
                 (progn
                   (goto-char start)
                   (delete-region start end)
-                  (insert (org-link-make-string path description)))
+                  (insert (org-link-make-string path (or selected-text description)))
+                  (deactivate-mark))
               (goto-char origin)
               (org-insert-link nil path title))))
       (dolist (marker (list origin start end))
