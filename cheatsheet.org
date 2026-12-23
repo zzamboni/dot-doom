@@ -36,15 +36,15 @@
 
 * Create a Hugo blog post
 
-| Action              | Shortcut      | Command / next step                                       |
-|---------------------+---------------+-----------------------------------------------------------|
-| New post            | =C-c n n h=   | =org-capture= → =h= — enter a title.                      |
-| Finish capture      | =C-c C-c=     | =org-capture-finalize= — jump to the new post.            |
-| Cancel capture      | =C-c C-k=     | =org-capture-kill=                                        |
-| Export current post | =C-x C-s=     | =save-buffer= (=org-hugo-auto-export= is enabled).        |
-|                     | =C-c C-e H= | =org-hugo-export-wim-to-md=                               |
-| Export all posts    | =C-c C-e A= | Review changes before committing!                         |
-| Change status       | =C-c C-t=     | =org-todo= — choose =DONE= when ready, then export again. |
+| Action              | Shortcut  | Command / next step                                   |
+|---------------------+-----------+-------------------------------------------------------|
+| New post            | =C-c n n h= | =org-capture= → =h= — enter a title.                      |
+| Finish capture      | =C-c C-c=   | =org-capture-finalize= — jump to the new post.          |
+| Cancel capture      | =C-c C-k=   | =org-capture-kill=                                      |
+| Export current post | =C-x C-s=   | =save-buffer= (=org-hugo-auto-export= is enabled).        |
+|                     | =C-c C-e H= | =org-hugo-export-wim-to-md=                             |
+| Export all posts    | =C-c C-e A= | Review changes before committing!                     |
+| Change status       | =C-c C-t=   | =org-todo= — choose =DONE= when ready, then export again. |
 
 Fill in the description before finishing capture; replace =<write here>= with the body afterward. Export with point inside the post. =TODO= / =DRAFT= mean draft; =DONE= means non-draft. Export writes Markdown; it does not deploy.
 
@@ -56,19 +56,19 @@ Fill in the description before finishing capture; replace =<write here>= with th
 
 Place point beneath the appropriate heading, inside the post for Hugo.
 
-| Action          | Shortcut      | Command / next step                               |
-|-----------------+---------------+---------------------------------------------------|
-| Paste image     | =C-y=         | =zz/org-smart-yank= — enter a filename.           |
-| Force text yank | =C-u C-y=     | =org-yank= via the smart-yank helper.             |
-| Copy image file | =C-c C-a c=   | =org-attach= → copy; select the file.             |
-| Download image  | =C-c C-a u=   | =org-attach-url= — enter the direct image URL.    |
-| Insert link     | =C-c C-l=     | =org-insert-link= — select the stored attachment. |
-| Browse attachments | =C-c C-a F= | =org-attach-reveal-in-emacs= — open Dired.      |
-| Open attachment | =C-c C-a o=   | =org-attach-open= — choose a file.              |
-| Delete attachment | =C-c C-a d= | =org-attach-delete-one= — choose a file.        |
-| Toggle previews | =C-c C-i=     | =org-toggle-inline-images=                        |
-|                 | =C-c TAB=     |                                                   |
-|                 | =C-c C-x C-v= |                                                   |
+| Action             | Shortcut    | Command / next step                             |
+|--------------------+-------------+-------------------------------------------------|
+| Paste image        | =C-y=         | =zz/org-smart-yank= — enter a filename.           |
+| Force text yank    | =C-u C-y=     | =org-yank= via the smart-yank helper.             |
+| Copy image file    | =C-c C-a c=   | =org-attach= → copy; select the file.             |
+| Download image     | =C-c C-a u=   | =org-attach-url= — enter the direct image URL.    |
+| Insert link        | =C-c C-l=     | =org-insert-link= — select the stored attachment. |
+| Browse attachments | =C-c C-a F=   | =org-attach-reveal-in-emacs= — open Dired.        |
+| Open attachment    | =C-c C-a o=   | =org-attach-open= — choose a file.                |
+| Delete attachment  | =C-c C-a d=   | =org-attach-delete-one= — choose a file.          |
+| Toggle previews    | =C-c C-i=     | =org-toggle-inline-images=                        |
+|                    | =C-c TAB=     |                                                 |
+|                    | =C-c C-x C-v= |                                                 |
 
 *Clipboard:* copy the image itself. In graphical Emacs, smart yank uses =yank-media= for PNG/JPEG/WebP/GIF; otherwise it uses =org-yank=. Use =M-x yank-media= to invoke media paste explicitly.
 
@@ -102,6 +102,7 @@ to one post for distraction-free editing.
 | Action                             | Shortcut  | Command / next step                               |
 |------------------------------------+-----------+---------------------------------------------------|
 | Reveal / hide                      | =C-c t v=   | =visible-mode= — toggle hidden text in this buffer. |
+| Split code block                   | =C-c C-v d= | =org-babel-demarcate-block= — split at point inside a source block. |
 | Export PDF                         | =C-c C-e y= | =org-typst-export-to-pdf=                           |
 | Export and open                    | =C-c C-e Y= | Export PDF, then open it.                         |
 | Line wrapping in magit diff screen |           | =M-x visual-line-mode=                              |
