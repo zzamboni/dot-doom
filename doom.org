@@ -1105,7 +1105,16 @@ I write my blog posts in Org and export them with =ox-hugo=. I install it explic
 
 *** Directory style for ox-hugo exports
 
-I currently set =zz/org-hugo-directory-style= to =abbreviated= to get flat asset copying for my site under the home directory. This relies on a path-comparison bug in ox-hugo 0.12.1, so an upstream fix could change it. Setting it to =canonical= uses ox-hugo's nested asset layout instead. The workaround doesn't guarantee flat copying outside the home directory, and the exporter's separate rules for static files and bundle-named directories still apply.
+I discovered that post attachments and images exported in different locations depending on startup conditions:
+
+- If the org file was restored automatically by Emacs: assets were exported beside =index.md=, such as =my-post/photo.png=.
+- If the org file was opened manually afterward: assets were exported in subdirectories, such as =my-post/images/photo.png= or =my-post/attachments/…=, replicating the source structure of the files in my =content-org/= directory.
+
+After some investigation (helped by Codex), the cause was how =default-directory= represented the same directory: an abbreviated =~/Dropbox/…= path versus an absolute =/var/home/diego/Dropbox/…= path. A path-comparison bug in ox-hugo treated those differently.
+
+The =zz/org-hugo-normalize-export-directory= function forces a consistent representation when exporting, using Org’s standard pre-export hook. I decided to allow choosing the desired representation using the =zz/org-hugo-directory-style= variable. My preference is =abbreviated=, deliberately preserving the flat layout. Setting it to =canonical= would consistently use the nested layout instead.
+
+The =org-export-before-processing-functions= hook is a supported entry point, but obtaining flat copying this way relies on the ox-hugo bug—so it’s something to revisit if an upstream update changes asset paths again.
 
 #+name: hugo-export-directory
 #+begin_src emacs-lisp
@@ -1116,8 +1125,6 @@ but relies on its path-comparison bug, not a supported layout option."
   :type '(choice (const canonical) (const abbreviated))
   :group 'org-export-hugo)
 #+end_src
-
-I discovered an inconsistency in the folder name used, depending on whether I opened the source file myself or Emacs restored it at startup. To make it consistent, I normalize the export directory through =org-export-before-processing-functions=.
 
 #+begin_src emacs-lisp
 (defun zz/org-hugo-normalize-export-directory (backend)
