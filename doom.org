@@ -1696,6 +1696,43 @@ I use these helpers in Org macros to format Hammerspoon API links, keyboard sequ
    (zz/org-if-str (concat "=" func "()=") desc)))
 #+end_src
 
+This helper provides the last commit date of the given file, used by the ={{{updatetime(...)}}}= macro in my =zzamboni.org= file.
+
+#+begin_src emacs-lisp
+(defun zz/org-git-file-update-time (file &optional date-format)
+  "Return the last Git commit date of FILE."
+  (let* ((file (file-truename (expand-file-name file)))
+         (default-directory (file-name-directory file))
+         (timestamp (car (process-lines
+                          "git" "log" "-1" "--follow"
+                          "--format=%at" "--"
+                          (file-name-nondirectory file)))))
+    (unless timestamp
+      (user-error "No Git commit found for %s" file))
+    (format-time-string (or date-format "%B %e, %Y")
+                        (seconds-to-time (string-to-number timestamp)))))
+#+end_src
+
+I use the ={{{updatetime()}}}= macro in the frontmatter metadata of my literate-configuration blog posts. Unfortunately, Org does not expand macros in property drawers by default. For this, I add the following filter function.
+
+#+begin_src emacs-lisp
+(defun zz/org-hugo-expand-lastmod (info backend)
+  "Resolve updatetime expressions in Hugo's lastmod metadata."
+  (when (eq backend 'hugo)
+    (let ((value (plist-get info :hugo-lastmod)))
+      (when (and (stringp value)
+                 (string-match
+                  "\\`{{{updatetime(\\(.+\\))}}}\\'" value))
+        (setq info
+              (plist-put info :hugo-lastmod
+                         (zz/org-git-file-update-time
+                          (match-string 1 value) "%Y-%m-%d"))))))
+  info)
+
+(add-hook 'org-export-filter-options-functions
+          #'zz/org-hugo-expand-lastmod)
+#+end_src
+
 ** Reformatting and importing
 
 When I want to regenerate an Org document from its parsed structure, I run =zz/org-reformat-buffer=. It asks for confirmation before rewriting the buffer. I only allow it in a non-narrowed Org buffer, because parsing a narrowed buffer and then erasing the whole document could discard everything outside the narrowed region. The rewrite is atomic, so an error won't leave the document partially replaced. I also use =org-pandoc-import= to bring in other document formats; that needs Pandoc installed.

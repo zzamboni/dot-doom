@@ -1151,6 +1151,35 @@ end repeat\"")))
            (concat "pdf-" func))
    (zz/org-if-str (concat "=" func "()=") desc)))
 
+(defun zz/org-git-file-update-time (file &optional date-format)
+  "Return the last Git commit date of FILE."
+  (let* ((file (file-truename (expand-file-name file)))
+         (default-directory (file-name-directory file))
+         (timestamp (car (process-lines
+                          "git" "log" "-1" "--follow"
+                          "--format=%at" "--"
+                          (file-name-nondirectory file)))))
+    (unless timestamp
+      (user-error "No Git commit found for %s" file))
+    (format-time-string (or date-format "%B %e, %Y")
+                        (seconds-to-time (string-to-number timestamp)))))
+
+(defun zz/org-hugo-expand-lastmod (info backend)
+  "Resolve updatetime expressions in Hugo's lastmod metadata."
+  (when (eq backend 'hugo)
+    (let ((value (plist-get info :hugo-lastmod)))
+      (when (and (stringp value)
+                 (string-match
+                  "\\`{{{updatetime(\\(.+\\))}}}\\'" value))
+        (setq info
+              (plist-put info :hugo-lastmod
+                         (zz/org-git-file-update-time
+                          (match-string 1 value) "%Y-%m-%d"))))))
+  info)
+
+(add-hook 'org-export-filter-options-functions
+          #'zz/org-hugo-expand-lastmod)
+
 (defun zz/org-reformat-buffer ()
   "Regenerate a complete Org buffer from its parsed structure."
   (interactive)
