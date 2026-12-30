@@ -1,5 +1,4 @@
-#+title: Diego's Doom Emacs Cheat Sheet
-
+:CONFIG:
 #+options: toc:nil num:nil author:nil date:nil
 # The installed ox-typst exports the title as metadata only and omits the subtitle.
 # cram-snap renders both; keep its subtitle below in sync with #+subtitle above.
@@ -31,6 +30,8 @@
 #+typst_header: #show: doc => context cram-snap(title: text(fill: rgb("176B73"), weight: "bold", document.title), column-number: 1, fill-color: "F0F6F6", stroke-color: "176B73", sheet-grid(doc))
 # ox-typst emits three equal columns and ordinary cells for the header row.
 # Rebuild tables with useful widths and a repeating semantic header.
+:END:
+#+title: Diego's Doom Emacs Cheat Sheet
 
 *Non-Evil bindings.* =C-= Ctrl · =M-= Alt/Meta. Run commands with =M-x=. Documents tasks according to [[https://github.com/zzamboni/dot-doom][my personal configuration]], may not match defaults.
 
@@ -88,6 +89,7 @@ to one post for distraction-free editing.
 | Action                          | Shortcut      | Command / next step                                                        |
 |---------------------------------+---------------+----------------------------------------------------------------------------|
 | Show draft headings             | =C-c / t=       | =org-show-todo-tree= — enter =DRAFT=; ancestors remain visible.                |
+| Jump to heading                 | =M-g o=         | =zz/outline= — choose with preview.                                      |
 | Reset filtered draft view       | =S-TAB=         | =org-shifttab= — cycle global visibility.                                    |
 |                                 | =C-u C-u <TAB>= | =org-cycle= - switch to startup visibility.                                  |
 | Narrow to subtree               | =C-x n s=       | =org-narrow-to-subtree= — show only the current heading and children.        |
