@@ -327,24 +327,35 @@
   (replace-regexp-in-string "[^[:alnum:]]" "-" (downcase title)))
 
 (defun zz/org-custom-id-create ()
-  "Create and store CUSTOM_ID for current heading."
-  (let* ((title (or (nth 4 (org-heading-components)) ""))
-         (new-id (zz/make-id-for-title title)))
-    (org-entry-put nil "CUSTOM_ID" new-id)
-    (org-id-add-location new-id (buffer-file-name (buffer-base-buffer)))
-    new-id))
+  "Return the heading's CUSTOM_ID, creating a unique one if needed.
+Preserve existing IDs and reject ambiguous ones."
+  (org-with-wide-buffer
+   (org-back-to-heading t)
+   (let* ((heading (point))
+          (old-id (org-entry-get nil "CUSTOM_ID"))
+          (used-ids (org-map-entries
+                     (lambda ()
+                       (unless (= (point) heading)
+                         (org-entry-get nil "CUSTOM_ID"))))))
+     (if (org-string-nw-p old-id)
+         (progn
+           (when (member old-id used-ids)
+             (user-error "Duplicate CUSTOM_ID %s; resolve it before linking" old-id))
+           old-id)
+       (let* ((title (or (nth 4 (org-heading-components)) ""))
+              (base (or (org-string-nw-p (zz/make-id-for-title title)) "heading"))
+              (new-id base)
+              (suffix 2))
+         (while (member new-id used-ids)
+           (setq new-id (format "%s-%d" base suffix)
+                 suffix (1+ suffix)))
+         (org-entry-put nil "CUSTOM_ID" new-id)
+         new-id)))))
 
-(defun zz/org-custom-id-get-create (&optional where force)
-  "Get or create CUSTOM_ID for heading at WHERE.
-
-If FORCE is t, always recreate the property."
+(defun zz/org-custom-id-get-create (&optional where)
+  "Get or create an unambiguous CUSTOM_ID for heading at WHERE."
   (org-with-point-at where
-    (let ((old-id (org-entry-get nil "CUSTOM_ID")))
-      ;; If CUSTOM_ID exists and FORCE is false, return it
-      (if (and (not force) old-id (stringp old-id))
-          old-id
-        ;; otherwise, create it
-        (zz/org-custom-id-create)))))
+    (zz/org-custom-id-create)))
 
 (defun zz/org-hugo-ref-export (path description backend info)
   "Export PATH as a Hugo content reference, retaining DESCRIPTION."
@@ -448,7 +459,6 @@ buffer for local headings; included headings have a full Hugo reference instead 
   "Insert a heading link using the active region or heading title as description.
 With REPLACE, retain the link description at point."
   (interactive "P")
-  (require 'org-id)
   (require 'json)
   (let* ((selection (and (not replace) (use-region-p)))
          (selected-text (when selection
@@ -1142,12 +1152,18 @@ end repeat\"")))
    (zz/org-if-str (concat "=" func "()=") desc)))
 
 (defun zz/org-reformat-buffer ()
+  "Regenerate a complete Org buffer from its parsed structure."
   (interactive)
+  (unless (derived-mode-p 'org-mode)
+    (user-error "Reformatting requires an Org buffer"))
+  (when (buffer-narrowed-p)
+    (user-error "Widen the buffer before reformatting the entire document"))
   (when (y-or-n-p "Really format current buffer? ")
     (let ((document (org-element-interpret-data (org-element-parse-buffer))))
-      (erase-buffer)
-      (insert document)
-      (goto-char (point-min)))))
+      (atomic-change-group
+        (delete-region (point-min) (point-max))
+        (insert document)
+        (goto-char (point-min))))))
 
 (use-package! org-pandoc-import)
 
