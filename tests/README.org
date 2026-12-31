@@ -1,0 +1,49 @@
+#+title: Regression tests
+#+auto_tangle: nil
+
+* Running the tests
+
+Run these commands from the configuration checkout. They return a nonzero exit status when tests fail.
+
+#+begin_src sh
+./tests/run.sh quick
+./tests/run.sh hugo
+./tests/run.sh completion
+#+end_src
+
+| Suite        | What it checks                                          | Prerequisites                    |
+|--------------+---------------------------------------------------------+----------------------------------|
+| =quick=      | Real Babel tangling, Org reformatting, unique heading IDs | Emacs and Org (no Doom needed)   |
+| =hugo=       | Heading links, included files, Hugo bundle asset layout  | Working Doom profile, Hugo CLI   |
+| =completion= | Corfu, Vertico, Consult, keybindings, language CAPFs      | Working Doom profile             |
+
+=quick= is the default. Set =EMACS= to choose a particular Emacs executable, or pass additional Emacs command-line options after the suite name. For example, if Doom is installed in a non-default init directory:
+
+#+begin_src sh
+./tests/run.sh completion --init-directory ~/.emacs.d
+#+end_src
+
+The =hugo= and =completion= commands need a terminal and start a separate, normal Doom process with =--no-desktop=. Unlike =emacs --batch=, this initializes the real Doom profile and its packages before executing ERT. They require that =doom-user-dir= is this checkout (a symlink is fine). They disable the normal shutdown hooks in the test process so it does not save over your desktop or other session history. Do not load =run-doom.el= or =modern-completion.el= into your working Emacs session.
+
+** Quick check
+
+The tangling test copies =doom.org= to a temporary directory, runs =org-babel-tangle-file= there, and compares all three outputs byte-for-byte against =config.el=, =init.el= and =packages.el= in the checkout. It never tangles over your working files. If it fails, inspect the indicated temporary directory and tangle the actual source after reviewing the differences. Use the Org version from your normal environment if another version produces different output.
+
+The safety tests load only the needed top-level definitions from the generated =config.el=, not the Doom configuration as a whole. They test the actual generated implementation, while the tangling check ensures it matches the literate source.
+
+** Hugo tests without starting Doom
+
+The Hugo tests also support plain batch Emacs when =ox-hugo= and its dependencies are on =load-path=. Use =-L= options for their installed directories as needed, or an already configured package load path. For example, given the relevant package directories on =load-path=:
+
+#+begin_src sh
+emacs -Q --batch -l tests/heading-links.el -l tests/hugo-bundle-layout.el -f ert-run-tests-batch-and-exit
+#+end_src
+
+The standalone tests load the generated helper definitions and install their link exporter and export hook explicitly. The Doom suite instead checks the real registrations made during initialization. Both use self-contained synthetic sites: no checkout of =zzamboni.org= is necessary and no real website is modified. The asset-layout tests create temporary directories under HOME to exercise ox-hugo's abbreviated-path behavior.
+
+* Diagnosing failures and adding tests
+
+- Temporary fixtures are deleted on success and their paths printed on failure. The tests report unexpected ERT results and exit unsuccessfully. The Hugo executable is necessary for the end-to-end link test; a missing dependency is a failure, not a passing test.
+- Run =quick= before committing any configuration change, and the affected integration suite when changing Org export or completion. Also run the applicable integration suites after Emacs, Org or Doom upgrades. Regenerate Lisp from =doom.org=, never edit generated Lisp independently.
+- Keep test data synthetic and self-contained. Reuse =test-helper.el= for loading selected definitions and isolating temporary test directories. Add focused ERT cases to the corresponding suite rather than creating a separate testing framework.
+- ERT covers automated behavior, not GUI appearance or live language server sessions. Exercise the affected workflows in Doom after changes as well.

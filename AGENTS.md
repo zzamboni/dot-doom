@@ -12,8 +12,10 @@ This repository contains a personal Doom Emacs configuration. `doom.org` is the 
 - Run `doom sync` with your installed Doom CLI after changing module selections or package declarations, then restart Emacs.
 - For runtime configuration changes, restart Emacs or use `M-x doom/reload` after tangling.
 - Run `git diff --check` to catch whitespace errors, and inspect `git diff` before committing.
+- Run `./tests/run.sh quick` to verify the tangled files and run the Org safety tests with plain Emacs.
+- Run `./tests/run.sh hugo` for the heading-link and Hugo asset layout tests, and `./tests/run.sh completion` for the completion integration tests. These commands require a terminal and a working Doom installation using this checkout. The Hugo suite also requires Hugo on `PATH`.
 
-There is no standalone application build or repository-local test runner. Development requires an existing Doom Emacs installation.
+See [tests/README.org](tests/README.org) for prerequisites, standalone Hugo testing, and interpreting failures.
 
 ## Coding Style & Naming Conventions
 
@@ -23,7 +25,7 @@ Use standard Emacs Lisp indentation with spaces, aligning forms with Emacs inden
 
 ## Testing Guidelines
 
-No automated test framework or coverage threshold is defined. After configuration changes, tangle, inspect the generated diff, and check startup in Doom Emacs. Exercise the affected command, keybinding, capture template, or snippet. For visual changes, inspect the dashboard or relevant buffer. Record validation steps and any missing external dependencies in the pull request.
+The regression suites use Emacs's built-in ERT framework. There is no coverage threshold. After configuration changes, tangle, inspect the generated diff, run the quick suite and the relevant integration suite, and check startup in Doom Emacs. Exercise the affected command, keybinding, capture template, or snippet. For visual changes, inspect the dashboard or relevant buffer. Never load the fresh-process integration runner into an existing working session. Record validation steps and any missing external dependencies in the pull request or commit summary.
 
 ## Commit & Pull Request Guidelines
 

@@ -7,18 +7,10 @@
 (require 'org)
 (require 'org-id)
 
-(let ((functions '(zz/make-id-for-title zz/org-custom-id-create
-                   zz/org-custom-id-get-create zz/org-reformat-buffer)))
-  (with-temp-buffer
-    (insert-file-contents
-     (expand-file-name "../config.el" (file-name-directory load-file-name)))
-    (goto-char (point-min))
-    (while functions
-      (let ((form (read (current-buffer))))
-        (when (and (consp form) (eq (car form) 'defun)
-                   (memq (cadr form) functions))
-          (eval form t)
-          (setq functions (delq (cadr form) functions)))))))
+(load (expand-file-name "test-helper.el" (file-name-directory load-file-name)) nil t)
+(zz/test-load-config-definitions
+ '(zz/make-id-for-title zz/org-custom-id-create
+   zz/org-custom-id-get-create zz/org-reformat-buffer))
 
 (ert-deftest zz/org-custom-id-unique-across-narrowing ()
   (with-temp-buffer

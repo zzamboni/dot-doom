@@ -1,35 +1,36 @@
 ;;; hugo-bundle-layout.el --- Regression tests for bundle assets -*- lexical-binding: t; -*-
 
-;; Load after the Doom configuration, then run:
-;;   M-x ert RET ^zz/hugo- RET
+;; Run with tests/run.sh hugo, or in batch Emacs with ox-hugo on load-path.
 ;; Tests write only to temporary directories, retained on failure.
 
 (require 'ert)
 (require 'ox-hugo)
 (require 'org-attach)
+(load (expand-file-name "test-helper.el" (file-name-directory load-file-name)) nil t)
+
+(unless (bound-and-true-p doom-user-dir)
+  (zz/test-load-config-definitions
+   '(zz/org-hugo-directory-style zz/org-hugo-normalize-export-directory))
+  (add-hook 'org-export-before-processing-functions
+            #'zz/org-hugo-normalize-export-directory))
 
 (defmacro zz/hugo-test-site (&rest body)
   "Run BODY in a temporary Hugo site, preserving artifacts on failure."
   (declare (indent 0))
-  `(let* ((root (make-temp-file
-                 (expand-file-name ".hugo-bundle-test-" doom-user-dir) t))
-          (site (expand-file-name "site/" root))
-          (source (expand-file-name "content-org/" site))
-          (default-directory source)
-          (zz/org-hugo-directory-style 'abbreviated)
-          (org-id-locations-file (expand-file-name "org-id-locations" root))
-          (org-id-locations (make-hash-table :test #'equal))
-          (org-id-files nil)
-          (org-id-extra-files nil)
-          (org-agenda-files nil)
-          success)
-     (make-directory source t)
-     (make-directory (expand-file-name "static" site) t)
-     (unwind-protect
-         (prog1 (progn ,@body) (setq success t))
-       (if success
-           (delete-directory root t)
-         (message "Failed Hugo test artifacts: %s" root)))))
+  ;; Use HOME so the abbreviated-directory workaround can actually be tested.
+  ;; Never create or remove fixtures inside the configuration or website repo.
+  `(zz/test-with-directory (root (expand-file-name ".hugo-bundle-test-" "~"))
+     (let* ((site (expand-file-name "site/" root))
+            (source (expand-file-name "content-org/" site))
+            (default-directory source)
+            (zz/org-hugo-directory-style 'abbreviated))
+       (make-directory source t)
+       (make-directory (expand-file-name "static" site) t)
+       ,@body)))
+
+(ert-deftest zz/hugo-export-hook-registration ()
+  (should (memq #'zz/org-hugo-normalize-export-directory
+                org-export-before-processing-functions)))
 
 (defun zz/hugo-test-write (path contents)
   "Create PATH with CONTENTS, including parent directories."

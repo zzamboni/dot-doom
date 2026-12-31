@@ -83,6 +83,8 @@ I let Emacs manage =custom.el= separately. It holds settings such as trusted the
 
 Some variables need their values before a package loads; for settings that depend on the package's definitions, I use =after!= or =use-package!=. Structure setters and Transient macros need a little extra care: expanding them before their packages load can break startup, so I defer those too.
 
+I use =./tests/run.sh quick= to check the tangled files and run the Org editing safety tests without starting Doom. The Hugo and completion integration suites run in a separate Doom session. See the [[https://github.com/zzamboni/dot-doom/blob/main/tests/README.org][regression test guide]] for details.
+
 ** Dependencies and upgrades
 
 At the time of this update, I'm using Emacs 30.2, Org 9.8.9, and org-gtd 4.0.7. On my machine, Doom's modules live in =~/.emacs.d/sources/doom+/modules/=. When something doesn't work as expected, I check their =.doommodule=, =packages.el=, and =config.el= files to see what my installed version actually does. Online examples sometimes refer to flags that no longer exist, such as Org's =+hugo=.

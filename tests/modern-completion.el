@@ -1,6 +1,6 @@
 ;;; modern-completion.el --- Completion migration checks -*- lexical-binding: t; -*-
-;; Batch-only runner: exits Emacs after ERT. Do not load in a working session.
-;; Load after Doom startup. Failed artifacts remain in /tmp.
+;; Run with tests/run.sh completion in a fresh Doom session.
+;; Do not load this file in a working session.
 (require 'ert)
 (require 'cl-lib)
 (run-hooks 'doom-first-input-hook)
@@ -15,12 +15,6 @@
 (require 'orderless)
 (require 'vertico-prescient)
 (require 'yasnippet)
-(defvar zz/modern-test-root (make-temp-file "doom-modern-tests-" t))
-(setq org-id-locations-file (expand-file-name "ids" zz/modern-test-root)
-      org-id-locations (make-hash-table :test #'equal)
-      org-id-files nil org-id-extra-files nil org-agenda-files nil
-      desktop-save nil kill-emacs-hook nil)
-(message "Modernization artifacts: %s" zz/modern-test-root)
 
 (ert-deftest zz/modern-stack-and-orderless ()
   (should global-corfu-mode)
@@ -91,7 +85,7 @@
 
 (ert-deftest zz/modern-recent-file-deduplication ()
   (let* ((file (expand-file-name ".doom-modern-visited" doom-user-dir))
-         (other (expand-file-name "not-open" zz/modern-test-root))
+         (other (expand-file-name "not-open" zz/test-session-root))
          (recentf-list (list (abbreviate-file-name file) other)))
     (with-temp-buffer
       (rename-buffer "modern-file" t)
@@ -103,7 +97,7 @@
 (ert-deftest zz/modern-org-link-readable-id-and-insertion-point ()
   (with-temp-buffer
     (org-mode)
-    (setq buffer-file-name (expand-file-name "links.org" zz/modern-test-root))
+    (setq buffer-file-name (expand-file-name "links.org" zz/test-session-root))
     (insert "* Target title\nBody.\n* Destination\nInsert here: ")
     (cl-letf (((symbol-function 'completing-read)
                (lambda (_prompt candidates &rest _)
@@ -116,7 +110,7 @@
 (ert-deftest zz/modern-org-link-existing-id-duplicates-and-cancel ()
   (with-temp-buffer
     (org-mode)
-    (setq buffer-file-name (expand-file-name "duplicates.org" zz/modern-test-root))
+    (setq buffer-file-name (expand-file-name "duplicates.org" zz/test-session-root))
     (insert "* Same\n:PROPERTIES:\n:CUSTOM_ID: first\n:END:\n* Same\n:PROPERTIES:\n:CUSTOM_ID: second\n:END:\nLink: ")
     (cl-letf (((symbol-function 'completing-read)
                (lambda (_prompt candidates &rest _)
@@ -174,6 +168,3 @@
     (require 'corfu-terminal))
   (require 'consult-lsp)
   (should (commandp 'consult-lsp-symbols)))
-
-(let ((noninteractive t))
-  (ert-run-tests-batch-and-exit "^zz/modern-"))
