@@ -31,7 +31,8 @@
           (pcase suite
             ("hugo"
              (load (expand-file-name "heading-links.el" directory) nil t)
-             (load (expand-file-name "hugo-bundle-layout.el" directory) nil t))
+             (load (expand-file-name "hugo-bundle-layout.el" directory) nil t)
+             (load (expand-file-name "hugo-article-overview.el" directory) nil t))
             ("completion"
              (load (expand-file-name "modern-completion.el" directory) nil t)))
           (unless (ert-select-tests selector t)

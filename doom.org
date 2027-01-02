@@ -1166,7 +1166,7 @@ Configure =mermaid= blocks as "raw" ([[https://ox-hugo.scripter.co/doc/org-speci
 
 When saving an article in =TODO= or =DRAFT= states, ensure it has an =EXPORT_DATE= property, so that it's sorted correctly in the draft preview, instead of defaulting to =1 January 0001=.
 
-When the article is finished and marked as =DONE=, Org automatically adds a =CLOSED= timestamp which takes precedence. If  =SCHEDULED= is added (with =C-c C-s= or =M-x org-schedule=), then it takes precedence over =CLOSED=.
+When the article is finished and marked as =DONE=, Org automatically adds a =CLOSED= timestamp, which ox-hugo uses for the front matter's =date= in preference to =EXPORT_DATE=. If I add =SCHEDULED= (with =C-c C-s= or =M-x org-schedule=), ox-hugo sets =publishDate= separately. My Hugo site uses =publishDate= as the article date whenever it is available.
 
 #+begin_src emacs-lisp
 (after! org
@@ -1237,7 +1237,7 @@ My =h= capture template, based on the [[https://ox-hugo.scripter.co/doc/org-capt
 
 In my website Org file, I run =M-x zz/org-hugo-add-to-series= from anywhere inside a post. I choose a series and the command gives the post the next part number, counting drafts. If the post is already in that series, it keeps its number. I export the post as usual.
 
-I use =M-x zz/org-hugo-show-articles= from this file to open a temporary overview of all exported posts, grouped by series and ordered by part number. Posts outside a series appear separately, newest first. Dates come from =EXPORT_DATE=, then =CLOSED=, then a date-prefixed bundle name.
+I use =M-x zz/org-hugo-show-articles= from this file to open a temporary overview of all exportable posts, grouped by series and ordered by part number. Posts outside a series appear separately, newest first. To match my site's preference for =publishDate=, the overview uses the first valid date from =SCHEDULED=, =EXPORT_HUGO_PUBLISHDATE=, =CLOSED= and =EXPORT_DATE=, falling back to a date-prefixed bundle name if necessary. Future publication dates are marked =[scheduled]= (taking the time of day into account), while drafts keep their Org TODO state. This is based on the Org file, not a check of whether an article has actually been deployed.
 
 I use =M-x zz/org-hugo-create-series= to add a heading under /Series section/. I enter a title, a description, and an optional cover path under =assets/=. The command exports the series page to =content/series/<term>/_index.md=. I save the Org file after either command.
 
@@ -1248,6 +1248,7 @@ I use =M-x zz/org-hugo-create-series= to add a heading under /Series section/. I
   (require 'ob-core)
   (require 'ox)
   (require 'subr-x)
+  (require 'parse-time)
 
   (declare-function org-hugo-export-wim-to-md "ox-hugo")
 
@@ -1289,32 +1290,44 @@ I use =M-x zz/org-hugo-create-series= to add a heading under /Series section/. I
        nil)
       catalog))
 
-  (defun zz/org-hugo--article-records ()
-    "Collect exportable post headings and their series/date metadata."
-    (let (records)
+  (defun zz/org-hugo--parse-article-date (value)
+    "Convert an Org timestamp or ISO 8601 date VALUE to a time, or nil."
+    (when value
+      (condition-case nil
+          (if (string-match-p "\\`[0-9-]+T" value)
+              (parse-iso8601-time-string value)
+            (org-time-string-to-time value))
+        (error nil))))
+
+  (defun zz/org-hugo--article-records (&optional now)
+    "Collect exportable post headings and their series/date metadata.
+Use NOW (defaulting to the current time) to distinguish future posts."
+    (let ((now (or now (current-time)))
+          records)
       (org-map-entries
        (lambda ()
          (when (and (org-entry-get nil "EXPORT_FILE_NAME")
                     (equal "post" (org-entry-get nil "EXPORT_HUGO_SECTION" t)))
            (let* ((title (substring-no-properties (org-get-heading t t t t)))
                   (bundle (org-entry-get nil "EXPORT_HUGO_BUNDLE"))
-                  (raw-date (or (org-entry-get nil "EXPORT_DATE")
-                                (org-entry-get nil "CLOSED")))
-                  (date (or (and raw-date
-                                 (condition-case nil
-                                     (org-time-string-to-time raw-date)
-                                   (error nil)))
+                  (publication-date
+                   (cl-loop for property in '("SCHEDULED" "EXPORT_HUGO_PUBLISHDATE"
+                                              "CLOSED" "EXPORT_DATE")
+                            thereis (zz/org-hugo--parse-article-date (org-entry-get nil property))))
+                  (date (or publication-date
                             (and bundle
                                  (string-match "\\`\\([0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]\\)"
                                                bundle)
-                                 (condition-case nil
-                                     (org-time-string-to-time (match-string 1 bundle))
-                                   (error nil)))))
+                                 (zz/org-hugo--parse-article-date (match-string 1 bundle)))))
                   (series (zz/org-hugo--article-series))
-                  (todo (org-get-todo-state)))
+                  (todo (org-get-todo-state))
+                  (status (cond
+                           ((and todo (not (member todo org-done-keywords))) todo)
+                           ((and publication-date (time-less-p now publication-date))
+                            "scheduled"))))
              (push (list :title title :date date
                          :series (car series) :order (cdr series)
-                         :todo todo)
+                         :status status)
                    records))))
        nil)
       records))
@@ -1357,7 +1370,8 @@ I use =M-x zz/org-hugo-create-series= to add a heading under /Series section/. I
           (erase-buffer)
           (insert "Articles in this Org file\n"
                   "Series are sorted by part number; other articles are newest first.\n"
-                  "Dates use EXPORT_DATE, then CLOSED, then the bundle name.\n\n")
+                  "Dates prefer SCHEDULED, then EXPORT_HUGO_PUBLISHDATE, CLOSED, EXPORT_DATE, and the bundle name.\n"
+                  "Future publication dates are marked [scheduled]; drafts show their TODO state.\n\n")
           (dolist (name series-names)
             (let ((articles
                    (cl-remove-if-not
@@ -1373,9 +1387,8 @@ I use =M-x zz/org-hugo-create-series= to add a heading under /Series section/. I
                                       "----------")
                                     (or (plist-get record :order) "-")
                                     (plist-get record :title)
-                                    (if (and (plist-get record :todo)
-                                             (not (equal "DONE" (plist-get record :todo))))
-                                        (format " [%s]" (plist-get record :todo))
+                                    (if-let ((status (plist-get record :status)))
+                                        (format " [%s]" status)
                                       ""))))
                 (insert "  (no articles)\n"))
               (insert "\n")))
@@ -1389,9 +1402,8 @@ I use =M-x zz/org-hugo-create-series= to add a heading under /Series section/. I
                                       (format-time-string "%Y-%m-%d" date)
                                     "----------")
                                   (plist-get record :title)
-                                  (if (and (plist-get record :todo)
-                                           (not (equal "DONE" (plist-get record :todo))))
-                                      (format " [%s]" (plist-get record :todo))
+                                  (if-let ((status (plist-get record :status)))
+                                      (format " [%s]" status)
                                     ""))))
               (insert "  (no articles)\n")))
           (goto-char (point-min))

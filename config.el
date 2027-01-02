@@ -769,6 +769,7 @@ but relies on its path-comparison bug, not a supported layout option."
   (require 'ob-core)
   (require 'ox)
   (require 'subr-x)
+  (require 'parse-time)
 
   (declare-function org-hugo-export-wim-to-md "ox-hugo")
 
@@ -810,32 +811,44 @@ but relies on its path-comparison bug, not a supported layout option."
        nil)
       catalog))
 
-  (defun zz/org-hugo--article-records ()
-    "Collect exportable post headings and their series/date metadata."
-    (let (records)
+  (defun zz/org-hugo--parse-article-date (value)
+    "Convert an Org timestamp or ISO 8601 date VALUE to a time, or nil."
+    (when value
+      (condition-case nil
+          (if (string-match-p "\\`[0-9-]+T" value)
+              (parse-iso8601-time-string value)
+            (org-time-string-to-time value))
+        (error nil))))
+
+  (defun zz/org-hugo--article-records (&optional now)
+    "Collect exportable post headings and their series/date metadata.
+Use NOW (defaulting to the current time) to distinguish future posts."
+    (let ((now (or now (current-time)))
+          records)
       (org-map-entries
        (lambda ()
          (when (and (org-entry-get nil "EXPORT_FILE_NAME")
                     (equal "post" (org-entry-get nil "EXPORT_HUGO_SECTION" t)))
            (let* ((title (substring-no-properties (org-get-heading t t t t)))
                   (bundle (org-entry-get nil "EXPORT_HUGO_BUNDLE"))
-                  (raw-date (or (org-entry-get nil "EXPORT_DATE")
-                                (org-entry-get nil "CLOSED")))
-                  (date (or (and raw-date
-                                 (condition-case nil
-                                     (org-time-string-to-time raw-date)
-                                   (error nil)))
+                  (publication-date
+                   (cl-loop for property in '("SCHEDULED" "EXPORT_HUGO_PUBLISHDATE"
+                                              "CLOSED" "EXPORT_DATE")
+                            thereis (zz/org-hugo--parse-article-date (org-entry-get nil property))))
+                  (date (or publication-date
                             (and bundle
                                  (string-match "\\`\\([0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]\\)"
                                                bundle)
-                                 (condition-case nil
-                                     (org-time-string-to-time (match-string 1 bundle))
-                                   (error nil)))))
+                                 (zz/org-hugo--parse-article-date (match-string 1 bundle)))))
                   (series (zz/org-hugo--article-series))
-                  (todo (org-get-todo-state)))
+                  (todo (org-get-todo-state))
+                  (status (cond
+                           ((and todo (not (member todo org-done-keywords))) todo)
+                           ((and publication-date (time-less-p now publication-date))
+                            "scheduled"))))
              (push (list :title title :date date
                          :series (car series) :order (cdr series)
-                         :todo todo)
+                         :status status)
                    records))))
        nil)
       records))
@@ -878,7 +891,8 @@ but relies on its path-comparison bug, not a supported layout option."
           (erase-buffer)
           (insert "Articles in this Org file\n"
                   "Series are sorted by part number; other articles are newest first.\n"
-                  "Dates use EXPORT_DATE, then CLOSED, then the bundle name.\n\n")
+                  "Dates prefer SCHEDULED, then EXPORT_HUGO_PUBLISHDATE, CLOSED, EXPORT_DATE, and the bundle name.\n"
+                  "Future publication dates are marked [scheduled]; drafts show their TODO state.\n\n")
           (dolist (name series-names)
             (let ((articles
                    (cl-remove-if-not
@@ -894,9 +908,8 @@ but relies on its path-comparison bug, not a supported layout option."
                                       "----------")
                                     (or (plist-get record :order) "-")
                                     (plist-get record :title)
-                                    (if (and (plist-get record :todo)
-                                             (not (equal "DONE" (plist-get record :todo))))
-                                        (format " [%s]" (plist-get record :todo))
+                                    (if-let ((status (plist-get record :status)))
+                                        (format " [%s]" status)
                                       ""))))
                 (insert "  (no articles)\n"))
               (insert "\n")))
@@ -910,9 +923,8 @@ but relies on its path-comparison bug, not a supported layout option."
                                       (format-time-string "%Y-%m-%d" date)
                                     "----------")
                                   (plist-get record :title)
-                                  (if (and (plist-get record :todo)
-                                           (not (equal "DONE" (plist-get record :todo))))
-                                      (format " [%s]" (plist-get record :todo))
+                                  (if-let ((status (plist-get record :status)))
+                                      (format " [%s]" status)
                                     ""))))
               (insert "  (no articles)\n")))
           (goto-char (point-min))

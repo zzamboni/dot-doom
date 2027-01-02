@@ -14,7 +14,7 @@ Run these commands from the configuration checkout. They return a nonzero exit s
 | Suite        | What it checks                                          | Prerequisites                    |
 |--------------+---------------------------------------------------------+----------------------------------|
 | =quick=      | Real Babel tangling, Org reformatting, unique heading IDs | Emacs and Org (no Doom needed)   |
-| =hugo=       | Heading links, included files, Hugo bundle asset layout  | Working Doom profile, Hugo CLI   |
+| =hugo=       | Heading links, asset layout, article overview dates      | Working Doom profile, Hugo CLI   |
 | =completion= | Corfu, Vertico, Consult, keybindings, language CAPFs      | Working Doom profile             |
 
 =quick= is the default. Set =EMACS= to choose a particular Emacs executable, or pass additional Emacs command-line options after the suite name. For example, if Doom is installed in a non-default init directory:
@@ -33,13 +33,13 @@ The safety tests load only the needed top-level definitions from the generated =
 
 ** Hugo tests without starting Doom
 
-The Hugo tests also support plain batch Emacs when =ox-hugo= and its dependencies are on =load-path=. Use =-L= options for their installed directories as needed, or an already configured package load path. For example, given the relevant package directories on =load-path=:
+The heading-link and asset-layout tests also support plain batch Emacs when =ox-hugo= and its dependencies are on =load-path=. Use =-L= options for their installed directories as needed, or an already configured package load path. For example, given the relevant package directories on =load-path=:
 
 #+begin_src sh
 emacs -Q --batch -l tests/heading-links.el -l tests/hugo-bundle-layout.el -f ert-run-tests-batch-and-exit
 #+end_src
 
-The standalone tests load the generated helper definitions and install their link exporter and export hook explicitly. The Doom suite instead checks the real registrations made during initialization. Both use self-contained synthetic sites: no checkout of =zzamboni.org= is necessary and no real website is modified. The asset-layout tests create temporary directories under HOME to exercise ox-hugo's abbreviated-path behavior.
+The standalone tests load the generated helper definitions and install their link exporter and export hook explicitly. The Doom suite instead checks the real registrations made during initialization and also exercises the article overview's date precedence, status and ordering. Both use self-contained synthetic sites: no checkout of =zzamboni.org= is necessary and no real website is modified. The asset-layout tests create temporary directories under HOME to exercise ox-hugo's abbreviated-path behavior.
 
 * Diagnosing failures and adding tests
 
