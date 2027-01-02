@@ -46,7 +46,7 @@
       (zz/hugo-test-write (expand-file-name "attachments/id/photo.png" source) "photo bytes")
       (zz/hugo-test-write (expand-file-name "attachments/id/document.pdf" source) "PDF bytes")
       (dolist (dir (list source (file-name-as-directory alias)))
-        (with-temp-buffer
+        (zz/test-with-temp-buffer
           (org-mode)
           (setq default-directory dir
                 buffer-file-name (expand-file-name "post.org" dir))

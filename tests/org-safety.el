@@ -12,6 +12,27 @@
  '(zz/make-id-for-title zz/org-custom-id-create
    zz/org-custom-id-get-create zz/org-reformat-buffer))
 
+(ert-deftest zz/test-fixture-buffer-discards-edits ()
+  ;; A modified file-visiting fixture must be clean before it is killed,
+  ;; including when a test fails and unwinds.
+  (zz/test-with-directory (root "zz-test-buffer-")
+    (dolist (fail '(nil t))
+      (let (fixture (modified-at-kill 'not-killed))
+        (cl-flet ((exercise ()
+                    (zz/test-with-temp-buffer
+                      (setq fixture (current-buffer)
+                            buffer-file-name (expand-file-name "fixture.org" root))
+                      (add-hook 'kill-buffer-hook
+                                (lambda () (setq modified-at-kill (buffer-modified-p)))
+                                nil t)
+                      (insert "Unsaved fixture data")
+                      (should (buffer-modified-p))
+                      (when fail (error "Fixture failure")))))
+          (if fail (should-error (exercise)) (exercise)))
+        (should-not (buffer-live-p fixture))
+        (should-not modified-at-kill)
+        (should-not (file-exists-p (expand-file-name "fixture.org" root)))))))
+
 (ert-deftest zz/org-custom-id-unique-across-narrowing ()
   (with-temp-buffer
     (org-mode)

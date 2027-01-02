@@ -119,7 +119,7 @@
                 "* Configuration post\n:PROPERTIES:\n"
                 ":EXPORT_FILE_NAME: 2018-01-08-my-hammerspoon-configuration-with-commentary\n:END:\n"
                 "#+include: \"config.org\"\n"))
-      (with-temp-buffer
+      (zz/test-with-temp-buffer
         (insert-file-contents source)
         (setq buffer-file-name source)
         (org-mode)

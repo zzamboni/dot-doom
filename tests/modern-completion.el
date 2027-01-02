@@ -87,7 +87,7 @@
   (let* ((file (expand-file-name ".doom-modern-visited" doom-user-dir))
          (other (expand-file-name "not-open" zz/test-session-root))
          (recentf-list (list (abbreviate-file-name file) other)))
-    (with-temp-buffer
+    (zz/test-with-temp-buffer
       (rename-buffer "modern-file" t)
       (setq buffer-file-name file)
       (let ((items (funcall (plist-get consult-source-recent-file :items))))
@@ -95,7 +95,7 @@
         (should (member other items))))))
 
 (ert-deftest zz/modern-org-link-readable-id-and-insertion-point ()
-  (with-temp-buffer
+  (zz/test-with-temp-buffer
     (org-mode)
     (setq buffer-file-name (expand-file-name "links.org" zz/test-session-root))
     (insert "* Target title\nBody.\n* Destination\nInsert here: ")
@@ -108,7 +108,7 @@
     (should (equal (org-entry-get nil "CUSTOM_ID") "target-title"))))
 
 (ert-deftest zz/modern-org-link-existing-id-duplicates-and-cancel ()
-  (with-temp-buffer
+  (zz/test-with-temp-buffer
     (org-mode)
     (setq buffer-file-name (expand-file-name "duplicates.org" zz/test-session-root))
     (insert "* Same\n:PROPERTIES:\n:CUSTOM_ID: first\n:END:\n* Same\n:PROPERTIES:\n:CUSTOM_ID: second\n:END:\nLink: ")

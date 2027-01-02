@@ -25,6 +25,19 @@ Fail if any definition is missing, rather than silently testing stale code."
             (eval form t)
             (setq remaining (delq (cadr form) remaining))))))))
 
+(defmacro zz/test-with-temp-buffer (&rest body)
+  "Run BODY in a disposable buffer, discarding edits on cleanup.
+Tests that assign `buffer-file-name' must not prompt to save fixture data."
+  (declare (indent 0))
+  (let ((buffer (make-symbol "buffer")))
+    `(with-temp-buffer
+       (let ((,buffer (current-buffer)))
+         (unwind-protect
+             (progn ,@body)
+           (when (buffer-live-p ,buffer)
+             (with-current-buffer ,buffer
+               (set-buffer-modified-p nil))))))))
+
 (defmacro zz/test-with-directory (binding &rest body)
   "Bind a temporary directory via (NAME PREFIX) while evaluating BODY.
 Keep it on failure, remove it on success, and isolate the Org ID cache."
