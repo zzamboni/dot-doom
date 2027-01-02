@@ -14,21 +14,29 @@
 
 (ert-deftest zz/test-fixture-buffer-discards-edits ()
   ;; A modified file-visiting fixture must be clean before it is killed,
-  ;; including when a test fails and unwinds.
+  ;; including when a test fails and unwinds.  Observe kill-buffer directly
+  ;; because with-temp-buffer deliberately inhibits kill-buffer-hook.
   (zz/test-with-directory (root "zz-test-buffer-")
     (dolist (fail '(nil t))
-      (let (fixture (modified-at-kill 'not-killed))
-        (cl-flet ((exercise ()
-                    (zz/test-with-temp-buffer
-                      (setq fixture (current-buffer)
-                            buffer-file-name (expand-file-name "fixture.org" root))
-                      (add-hook 'kill-buffer-hook
-                                (lambda () (setq modified-at-kill (buffer-modified-p)))
-                                nil t)
-                      (insert "Unsaved fixture data")
-                      (should (buffer-modified-p))
-                      (when fail (error "Fixture failure")))))
-          (if fail (should-error (exercise)) (exercise)))
+      (let (fixture
+            (modified-at-kill 'not-observed)
+            (original-kill-buffer (symbol-function 'kill-buffer)))
+        (cl-letf (((symbol-function 'kill-buffer)
+                   (lambda (&optional buffer-or-name)
+                     (when (and fixture
+                                (eq fixture (if buffer-or-name
+                                                (get-buffer buffer-or-name)
+                                              (current-buffer))))
+                       (setq modified-at-kill (buffer-modified-p fixture)))
+                     (funcall original-kill-buffer buffer-or-name))))
+          (cl-flet ((exercise ()
+                      (zz/test-with-temp-buffer
+                        (setq fixture (current-buffer)
+                              buffer-file-name (expand-file-name "fixture.org" root))
+                        (insert "Unsaved fixture data")
+                        (should (buffer-modified-p))
+                        (when fail (error "Fixture failure")))))
+            (if fail (should-error (exercise)) (exercise))))
         (should-not (buffer-live-p fixture))
         (should-not modified-at-kill)
         (should-not (file-exists-p (expand-file-name "fixture.org" root)))))))
